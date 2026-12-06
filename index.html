@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08121a">
+  <title>CBM - Thống kê thủ công</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08121a;
+      --surface: #10202d;
+      --button: #1c2d3b;
+      --button-active: #31516b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(520px, 100%);
+      margin: 0 auto;
+      padding:
+        calc(env(safe-area-inset-top) + 24px)
+        16px
+        calc(env(safe-area-inset-bottom) + 24px);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: clamp(21px, 6vw, 24px);
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    button {
+      min-height: 88px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--button);
+      color: #fff;
+      font: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:active {
+      background: var(--button-active);
+      transform: scale(.98);
+    }
+
+    button:focus-visible {
+      outline: 3px solid #64b5f6;
+      outline-offset: 3px;
+    }
+
+    .card {
+      min-height: 112px;
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--surface);
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
+
+    .reset {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 20px;
+      background: #7a2929;
+    }
+
+    .reset:active { background: #9d3b3b; }
+  </style>
+</head>
+
+<body>
+<main>
+  <h1>Thống kê CBM thủ công</h1>
+
+  <div class="buttons" aria-label="Chọn kết quả">
+    <button type="button" data-result="LEFT" aria-label="Trái">←<br>TRÁI</button>
+    <button type="button" data-result="CENTER" aria-label="Giữa">↓<br>GIỮA</button>
+    <button type="button" data-result="RIGHT" aria-label="Phải">→<br>PHẢI</button>
+  </div>
+
+  <div class="card" id="summary" aria-live="polite">Chưa có dữ liệu.</div>
+  <button class="reset" id="reset" type="button">Xóa toàn bộ</button>
+</main>
+
+<script>
+  "use strict";
+
+  const STORAGE_KEY = "cbm_manual_history";
+  const VALID_RESULTS = new Set(["LEFT", "CENTER", "RIGHT"]);
+  const NAMES = { LEFT: "TRÁI", CENTER: "GIỮA", RIGHT: "PHẢI" };
+
+  function loadHistory() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(saved)
+        ? saved.filter(value => VALID_RESULTS.has(value))
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  let history = loadHistory();
+
+  function saveHistory() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function addResult(value) {
+    if (!VALID_RESULTS.has(value)) return;
+
+    history.push(value);
+    if (!saveHistory()) {
+      document.getElementById("summary").textContent =
+        "Không thể lưu dữ liệu trên thiết bị này.";
+      return;
+    }
+
+    update();
+  }
+
+  function resetData() {
+    if (!confirm("Xóa toàn bộ kết quả đã lưu?")) return;
+
+    history = [];
+
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Dữ liệu trong bộ nhớ vẫn được xóa dù lưu trữ hệ thống không khả dụng.
+    }
+
+    update();
+  }
+
+  function update() {
+    const summary = document.getElementById("summary");
+
+    if (history.length === 0) {
+      summary.textContent = "Chưa có dữ liệu. Nhập kết quả các lượt gần đây.";
+      return;
+    }
+
+    const count = { LEFT: 0, CENTER: 0, RIGHT: 0 };
+
+    for (const value of history) count[value]++;
+
+    const maximum = Math.max(count.LEFT, count.CENTER, count.RIGHT);
+    const frequent = Object.keys(count).filter(key => count[key] === maximum);
+
+    const chosen = frequent[Math.floor(Math.random() * frequent.length)];
+    const suggestion = NAMES[chosen];
+    const recent = history.slice(-10).map(value => NAMES[value]).join(" → ");
+
+    summary.innerHTML =
+      `<strong>Lượt gợi ý thống kê: ${suggestion}</strong><br>` +
+      `Tổng: ${history.length}<br>` +
+      `Trái: ${count.LEFT} · Giữa: ${count.CENTER} · Phải: ${count.RIGHT}<br>` +
+      `<small>Chuỗi gần nhất: ${recent}</small>`;
+  }
+
+  document.querySelectorAll("[data-result]").forEach(button => {
+    button.addEventListener("click", () => addResult(button.dataset.result));
+  });
+
+  document.getElementById("reset").addEventListener("click", resetData);
+
+  update();
+</script>
+</body>
+</html>
